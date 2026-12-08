@@ -4,16 +4,18 @@ from decimal import Decimal, InvalidOperation
 
 from django.core.cache import cache
 from django.db.models import Prefetch
+from django.shortcuts import get_object_or_404
 from django.http import JsonResponse
-from rest_framework import filters, serializers, status, viewsets
+from rest_framework import filters, generics, serializers, status, viewsets
+from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.exceptions import ValidationError
 from rest_framework.views import APIView
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiParameter, extend_schema, inline_serializer
 
-from .models import Game, Platform
-from .serializers import GameSerializer
+from .models import Game, Platform, Review
+from .serializers import GameSerializer, ReviewSerializer
 
 logger = logging.getLogger(__name__)
 CACHE_TTL = 60
@@ -150,3 +152,17 @@ class DeveloperGameViewSet(viewsets.ReadOnlyModelViewSet):
 
     def list(self, request, *args, **kwargs):
         return cached_response(request, lambda: super(DeveloperGameViewSet, self).list(request, *args, **kwargs))
+
+
+class GameReviewListCreateView(generics.ListCreateAPIView):
+    serializer_class = ReviewSerializer
+    permission_classes = [AllowAny]
+
+    def get_game(self):
+        return get_object_or_404(Game, pk=self.kwargs["game_pk"])
+
+    def get_queryset(self):
+        return Review.objects.filter(game=self.get_game())
+
+    def perform_create(self, serializer):
+        serializer.save(game=self.get_game())
